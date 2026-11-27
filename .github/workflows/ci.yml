@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build:
+    name: Build, test and pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore OpenFinance.Fapi.sln
+
+      - name: Build (warnings are errors)
+        run: dotnet build OpenFinance.Fapi.sln -c Release --no-restore
+
+      - name: Test
+        run: >
+          dotnet test tests/OpenFinance.Fapi.Tests/OpenFinance.Fapi.Tests.csproj -c Release --no-build
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          --logger "trx;LogFileName=results.trx"
+          --logger "console;verbosity=normal"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/
+          if-no-files-found: ignore
+
+      - name: Pack
+        run: dotnet pack src/OpenFinance.Fapi/OpenFinance.Fapi.csproj -c Release --no-build -o artifacts
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget
+          path: artifacts/*nupkg
+          if-no-files-found: error
+
+  parity:
+    name: Fresh Go vectors verify in .NET
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: openfinance-fapi-dotnet
+
+      - uses: actions/checkout@v4
+        with:
+          repository: victorcondackdev/openfinance-fapi-go
+          path: openfinance-fapi-go
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: openfinance-fapi-go/go.mod
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # PS256 is randomized, so instead of diffing the file the job signs a new
+      # batch with the current Go code and checks .NET still verifies all of it.
+      - name: Regenerate and test
+        working-directory: openfinance-fapi-dotnet
+        run: |
+          go -C tools/vecgen run . > tests/OpenFinance.Fapi.Tests/Parity/GoVectors.g.cs
+          dotnet test tests/OpenFinance.Fapi.Tests -c Release --filter "FullyQualifiedName~Parity"
+
+  interop:
+    name: Full flow against the Go sandbox (mTLS, PAR, PKCE, signed payments)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: openfinance-fapi-dotnet
+
+      - uses: actions/checkout@v4
+        with:
+          repository: victorcondackdev/openfinance-fapi-go
+          path: openfinance-fapi-go
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: openfinance-fapi-go/go.mod
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Start the sandbox
+        working-directory: openfinance-fapi-go
+        run: |
+          go build -o /tmp/ofb-sandbox ./cmd/ofb-sandbox
+          /tmp/ofb-sandbox -addr 127.0.0.1:8443 -dir /tmp/sandbox > /tmp/sandbox.log 2>&1 &
+          for i in $(seq 1 30); do [ -f /tmp/sandbox/client.json ] && break; sleep 1; done
+          sleep 1
+
+      - name: Run the .NET initiator
+        working-directory: openfinance-fapi-dotnet
+        run: dotnet run --project samples/OpenFinance.Fapi.Demo -c Release -- /tmp/sandbox
+
+      - name: Sandbox log
+        if: always()
+        run: cat /tmp/sandbox.log
+
+  trimming:
+    name: Trimming smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish trimmed consumer
+        run: |
+          mkdir -p /tmp/aotcheck && cd /tmp/aotcheck
+          dotnet new console --force -o . -n AotCheck
+          dotnet add reference "$GITHUB_WORKSPACE/src/OpenFinance.Fapi/OpenFinance.Fapi.csproj"
+          cat > Program.cs <<'CS'
+          using System.Security.Cryptography;
+          using System.Text.Json.Nodes;
+          using OpenFinance.Fapi;
+          using RSA key = RSA.Create(2048);
+          string jws = Jose.Sign(key, "k", "JWT", new JsonObject { ["iss"] = "trim" });
+          System.Console.WriteLine(Jose.Verify(jws, key)["iss"] + " " + Jose.PkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"));
+          CS
+          dotnet publish -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true -p:TreatWarningsAsErrors=true -o out
+          ./out/AotCheck

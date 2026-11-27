@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>OpenFinance.Fapi</RootNamespace>
+    <AssemblyName>OpenFinance.Fapi</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <PropertyGroup Label="NuGet">
+    <PackageId>OpenFinance.Fapi</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Victor Condack</Authors>
+    <Description>Open Finance Brasil payment initiation client for .NET (FAPI-BR): private_key_jwt, PKCE S256, PS256 request objects pushed with PAR, mTLS certificate-bound tokens, ID token validation and the payments v4 API with signed JWT bodies, x-fapi-interaction-id and x-idempotency-key. Tested against the openfinance-fapi-go sandbox.</Description>
+    <PackageTags>open-finance;openbanking;fapi;oauth2;par;pkce;mtls;pix;payments;brazil</PackageTags>
+    <RepositoryUrl>https://github.com/victorcondackdev/openfinance-fapi-dotnet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/victorcondackdev/openfinance-fapi-dotnet</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Copyright>Copyright (c) 2026 Victor Condack</Copyright>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenFinance.Fapi.Tests" />
+  </ItemGroup>
+
+</Project>
