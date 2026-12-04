@@ -19,7 +19,7 @@ jobs:
     name: Build, test and pack
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -61,11 +61,11 @@ jobs:
     name: Fresh Go vectors verify in .NET
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: openfinance-fapi-dotnet
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: victorcondackdev/openfinance-fapi-go
           path: openfinance-fapi-go
@@ -90,11 +90,11 @@ jobs:
     name: Full flow against the Go sandbox (mTLS, PAR, PKCE, signed payments)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: openfinance-fapi-dotnet
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: victorcondackdev/openfinance-fapi-go
           path: openfinance-fapi-go
@@ -127,7 +127,7 @@ jobs:
     name: Trimming smoke test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
